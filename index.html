@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>yt-chat-fetcher // AppleSang</title>
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/AppleSang/yt-chat-fetcher/refs/heads/main/Icon-YTFetch_1_Resize.png">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    :root { --avatar-size: 140px; }
+    html,body{ height:100%; margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background-color: transparent; }
+
+    .stage { height:100%; display:flex; align-items:flex-end; justify-content:center; padding-bottom:20px; box-sizing:border-box; }
+
+    #msg-container {
+      position: relative;
+      display: inline-block;
+      padding: 28px 24px 20px 24px;
+      border-radius: 60px 0 60px 0;
+      max-width: 80%;
+      text-align: center;
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      margin-bottom: 10px;
+      overflow: visible;
+      background: rgba(255,255,255,0.9);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.06);
+    }
+
+    #msg {
+      font-size: 2rem;
+      font-weight: 700;
+      margin: 0;
+      position: relative;
+      z-index: 2;
+    }
+
+    #msg .grad {
+      background: linear-gradient(90deg, #000, #fff, #000);
+      background-size: 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    #msg .emoji {
+      -webkit-text-fill-color: initial;
+    }
+    .obs-permission-warning {
+      margin: 0 0 12px;
+      padding: 10px 14px;
+      border: 1px solid #dc2626;
+      border-radius: 12px;
+      background: rgba(254, 226, 226, 0.96);
+      color: #991b1b;
+      font-size: 0.95rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .example {
+      font-size: 1rem;
+      color: #222;
+      margin-top: 10px;
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height 0.5s ease, opacity 0.5s ease;
+    }
+    .example.show { max-height: 2em; opacity: 1; }
+
+    /* Avatar fixed giữa trang */
+    .avatar-fixed {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: var(--avatar-size);
+      height: var(--avatar-size);
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 99999;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+      background: rgba(255,255,255,0.85);
+      padding: 6px;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+    .avatar-fixed img { width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; backface-visibility:hidden; }
+    .spin { animation: spin 3s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes gradientShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+    @media (max-width:480px) { :root { --avatar-size: 96px; } #msg { font-size:1.2rem; } }
+  </style>
+</head>
+<body>
+  <div id="avatar-fixed" class="avatar-fixed" aria-hidden="true">
+    <img id="avatar-img" src="https://raw.githubusercontent.com/AppleSang/yt-chat-fetcher/refs/heads/main/Icon-YTFetch_1_Resize.png" alt="">
+  </div>
+
+  <div class="stage">
+    <div id="msg-container">
+      <div id="msg" data-i18n="checkingYoutube"><span class="emoji">🔎</span><span class="grad"> yt-chat-fetcher // AppleSang</span><span class="emoji">🍎</span></div>
+    </div>
+  </div>
+
+  <script>
+    const translations = {
+      vi: {
+        pageTitle: 'yt-chat-fetcher // AppleSang',
+        checkingYoutube: { emoji: '🔎', text: ' yt-chat-fetcher // AppleSang', suffix: '🍎' },
+        wrongUrl: { emoji: '⚠️', text: ' URL không hợp lệ! Vui lòng đọc lại ' },
+        guide: 'hướng dẫn',
+        findingChannel: { emoji: '🔍', text: ' Đang tìm kênh của bạn...' },
+        channelNotFound: { emoji: '❌', text: " Không tìm thấy kênh '{identifier}'. Vui lòng kiểm tra lại!" },
+        exampleUrl: { text: 'Ví dụ URL:' },
+        streamNotFound: { emoji: '👀', text: ' Chưa tìm thấy livestream, thử lại sau {seconds} giây...' },
+        retrying: { emoji: '🔁', text: ' Đang thử lại...' },
+        gettingLive: { emoji: '🟡', text: ' Đang kiểm tra livestream...' },
+        obsPermissionWarning: { emoji: '⚠️', text: ' OBS: hãy đặt Page permissions thành Read OBS Data ở trong Properties của Browser Source.' },
+        waitingForObs: { emoji: '⏳', text: ' Đang chờ OBS bắt đầu stream...' }
+      },
+      en: {
+        pageTitle: 'yt-chat-fetcher // AppleSang',
+        checkingYoutube: { emoji: '🔎', text: ' yt-chat-fetcher // AppleSang', suffix: '🍎' },
+        wrongUrl: { emoji: '⚠️', text: ' Wrong URL! Please read the ' },
+        guide: 'guide',
+        findingChannel: { emoji: '🔍', text: ' Finding your channel...' },
+        channelNotFound: { emoji: '❌', text: " Cannot find channel '{identifier}'. Please check it again!" },
+        exampleUrl: { text: 'Example URL:' },
+        streamNotFound: { emoji: '👀', text: ' Stream not found, retrying in {seconds} seconds...' },
+        retrying: { emoji: '🔁', text: ' Retrying...' },
+        gettingLive: { emoji: '🟡', text: ' Getting livestream code...'},
+        obsPermissionWarning: { emoji: '⚠️', text: ' OBS: Set the Page permissions to "Read OBS Data" in the Browser Source properties.' },
+        waitingForObs: { emoji: '⏳', text: ' Waiting for OBS to start streaming...' }
+      }
+    };
+
+    let language = 'en';
+
+    function t(key, values = {}) {
+      const entry = translations[language][key] || translations.en[key] || key;
+      if (typeof entry === 'object') {
+        const text = entry.text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? `{${name}}`);
+        const emoji = entry.emoji ? `<span class="emoji">${entry.emoji}</span>` : '';
+        const suffix = entry.suffix ? `<span class="emoji">${entry.suffix}</span>` : '';
+        return `${emoji}<span class="grad">${text}</span>${suffix}`;
+      }
+      return entry.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? `{${name}}`);
+    }
+
+    async function detectLanguageByIp() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 2500);
+
+      try {
+        const response = await fetch('https://ipwho.is/', { signal: controller.signal });
+        const location = await response.json();
+        if (response.ok && location.success && location.country_code === 'VN') {
+          language = 'vi';
+        }
+      } catch (error) {
+        console.warn('Could not determine country from IP:', error.message);
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      document.documentElement.lang = language;
+      document.title = t('pageTitle');
+      const initialMessage = document.querySelector('[data-i18n="checkingYoutube"]');
+      if (initialMessage) initialMessage.innerHTML = t('checkingYoutube');
+    }
+
+    const urlParams = new URLSearchParams(location.search);
+    let identifier = urlParams.get('id');
+    const intervalSec = 6;
+    
+    // ĐƯỜNG DẪN PROXY VERCEL CỦA BẠN
+    const proxy = "https://yt-live-proxy.vercel.app/?url=";
+    const TIMEOUT = 12000;
+
+    const backgrounds = [
+      "https://raw.githubusercontent.com/AppleSang/LumboChat-CSS-Youtube/refs/heads/main/asset/Crimson.webp",
+      "https://raw.githubusercontent.com/AppleSang/LumboChat-CSS-Youtube/refs/heads/main/asset/Jade.webp",
+      "https://raw.githubusercontent.com/AppleSang/LumboChat-CSS-Youtube/refs/heads/main/asset/Honey.webp",
+      "https://raw.githubusercontent.com/AppleSang/LumboChat-CSS-Youtube/refs/heads/main/asset/Sunset.webp"
+    ];
+
+    function setRandomBackground(container){
+      const bg = backgrounds[Math.floor(Math.random()*backgrounds.length)];
+      container.style.backgroundImage = `url('${bg}')`;
+      container.style.backgroundRepeat = 'no-repeat';
+      container.style.backgroundSize = 'cover';
+      container.style.backgroundPosition = 'center';
+    }
+
+    (function init(){
+      setRandomBackground(document.getElementById('msg-container'));
+    })();
+
+    if (identifier && identifier.startsWith('@')) identifier = identifier.substring(1);
+
+    async function fetchWithTimeout(url, options = {}, timeout = TIMEOUT){
+      return Promise.race([
+        fetch(url, options),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Request Timeout")), timeout))
+      ]);
+    }
+
+    async function resolveChannelId(id){
+      if (!id) return null;
+      if (/^UC[0-9A-Za-z_-]{22}$/.test(id)) return id;
+      const urls = [
+        "https://www.youtube.com/@" + id,
+        "https://www.youtube.com/c/" + id
+      ];
+      for (const url of urls) {
+        try {
+          const res = await fetchWithTimeout(proxy + encodeURIComponent(url) + "&raw=true");
+          const html = await res.text();
+          const match = html.match(/rel=["']canonical["'] href=["']https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})["']/i);
+          if (match) return match[1];
+        } catch (e) {
+          console.warn("resolveChannelId error:", e.message);
+        }
+      }
+      return null;
+    }
+
+    // 🛠️ HÀM CHECK LIVE KIỂM TRA PHẢI CÓ "isLive":true THÌ MỚI ĐẨY ĐI
+    async function checkLive(channelId){
+      try {
+        const targetUrl = `https://www.youtube.com/channel/${channelId}/live`;
+        // Lấy mã HTML thô hoàn toàn từ proxy Vercel
+        const res = await fetchWithTimeout(proxy + encodeURIComponent(targetUrl) + "&raw=true");
+        
+        if (res.status === 301 || res.status === 302 || res.status === 404) return null;
+
+        const htmlContent = await res.text();
+
+        // 1. KIỂM TRA ĐIỀU KIỆN TIÊN QUYẾT: Dữ liệu raw bắt buộc phải chứa dấu hiệu đang Live
+        const hasLiveSignal = htmlContent.includes('"isLive":true') || htmlContent.includes('"isLiveStream":true') || htmlContent.includes('iconType":"LIVE"');
+        
+        if (!hasLiveSignal) {
+          return null; // Trả về null ngay nếu kiểm tra thấy đang Offline (isLive = false)
+        }
+
+        // 2. NẾU ĐANG LIVE (TRUE): Thực hiện quét bóc tách lấy videoId tương ứng
+        // Quét dựa trên API của nút Like (như bạn yêu cầu)
+        const likeRegex = /"apiUrl"\s*:\s*"\/youtubei\/v1\/like\/like".*?"videoId"\s*:\s*"([\w-]{11})"/s;
+        const match = htmlContent.match(likeRegex);
+        if (match && match[1]) {
+          return match[1]; 
+        }
+
+        // Dự phòng: Quét watchEndpoint phòng live chính thức
+        const ytCommandMatch = htmlContent.match(/"watchEndpoint"\s*:\s*\{\s*"videoId"\s*:\s*"([\w-]{11})"/);
+        if (ytCommandMatch && ytCommandMatch[1]) {
+          return ytCommandMatch[1];
+        }
+      } catch (e) {
+        console.warn("checkLive error:", e.message);
+      }
+      return null;
+    }
+
+    async function fetchChannelAvatar(channelId){
+      try {
+        const targetUrl = `https://www.youtube.com/channel/${channelId}`;
+        const res = await fetchWithTimeout(proxy + encodeURIComponent(targetUrl) + "&raw=true");
+        const html = await res.text();
+        
+        let m = html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i);
+        if (m && m[1]) return normalizeAvatarUrl(m[1]);
+        m = html.match(/<link\s+rel=["']image_src["']\s+href=["']([^"']+)["']/i);
+        if (m && m[1]) return normalizeAvatarUrl(m[1]);
+        m = html.match(/"avatar":[^"]*"url":"([^"]+)"/i);
+        if (m && m[1]) return normalizeAvatarUrl(m[1].replace(/\\u0026/g,'&'));
+      } catch (e) {
+        console.warn("fetchChannelAvatar error:", e.message);
+      }
+      return null;
+    }
+
+    function normalizeAvatarUrl(url){
+      if (!url) return url;
+      url = url.replace(/\\u0026/g,'&').replace(/\\\//g,'/');
+      if (url.startsWith('//')) url = 'https:' + url;
+      if (url.startsWith('/')) url = 'https://www.youtube.com' + url;
+      return url;
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const container = document.getElementById('msg-container');
+      if (container) setRandomBackground(container);
+    });
+
+    function showAvatarFixed(url, spinning = true){
+      const wrapper = document.getElementById('avatar-fixed');
+      const img = document.getElementById('avatar-img');
+      if (!wrapper || !img) return;
+      if (!url) {
+        wrapper.style.display = 'none';
+        img.src = '';
+        img.classList.remove('spin');
+        return;
+      }
+      img.src = url;
+      wrapper.style.display = 'flex';
+      if (spinning) img.classList.add('spin'); else img.classList.remove('spin');
+    }
+
+    function updateMsg(text){
+      const el = document.getElementById('msg');
+      if (!el) return;
+      const grad = el.querySelector('.grad');
+      if (grad) {
+        const temp = document.createElement('div');
+        temp.innerHTML = text;
+        const newGrad = temp.querySelector('.grad');
+        if (newGrad) {
+          const t = document.createTextNode(newGrad.textContent);
+          grad.replaceChild(t, grad.firstChild);
+        }
+        const emojis = el.querySelectorAll('.emoji');
+        const newEmojis = temp.querySelectorAll('.emoji');
+        if (emojis[0] && newEmojis[0]) {
+          emojis[0].replaceChild(document.createTextNode(newEmojis[0].textContent), emojis[0].firstChild);
+        }
+        if (emojis[1] && newEmojis[1]) {
+          emojis[1].replaceChild(document.createTextNode(newEmojis[1].textContent), emojis[1].firstChild);
+        } else if (emojis[1] && !newEmojis[1]) {
+          emojis[1].remove();
+        } else if (!emojis[1] && newEmojis[1]) {
+          el.appendChild(newEmojis[1].cloneNode(true));
+        }
+      } else {
+        el.innerHTML = text;
+      }
+    }
+
+    (function animateGradient(){
+      let pos = 0;
+      let dir = 1;
+      function tick(){
+        pos += dir * 0.5;
+        if (pos >= 100 || pos <= 0) dir *= -1;
+        document.querySelectorAll('#msg .grad').forEach(el => {
+          el.style.backgroundPosition = pos + '% 50%';
+        });
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    })();
+
+    function showObsPermissionWarning(){
+      const container = document.getElementById('msg-container');
+      if (!container || container.querySelector('.obs-permission-warning')) return;
+      const warning = document.createElement('div');
+      warning.className = 'obs-permission-warning';
+      warning.innerHTML = t('obsPermissionWarning');
+      container.insertBefore(warning, container.firstChild);
+    }
+
+    function showErrorExampleLoop(container){
+      if (container.querySelector('.example')) return;
+      const example = document.createElement('div');
+      example.className = 'example';
+      container.appendChild(example);
+      const texts = [
+        `${t('exampleUrl')} https://applesang.github.io/yt-chat-fetcher/?id=UCEcZC1dyDrhWueALsmutdHA`,
+        `${t('exampleUrl')} https://applesang.github.io/yt-chat-fetcher/?id=NotRealSang`
+      ];
+      let index = 0;
+      function cycle(){
+        example.innerHTML = texts[index];
+        example.classList.add('show');
+        setTimeout(()=> { example.classList.remove('show'); }, 4000);
+        setTimeout(()=> {
+          index = (index + 1) % texts.length;
+          cycle();
+        }, 5000);
+      }
+      setTimeout(cycle, 50);
+    }
+
+    let countdownTimer = null;
+
+    function startCountdown(chId, sec){
+      if (countdownTimer) clearInterval(countdownTimer);
+      let s = sec;
+      updateMsg(t('streamNotFound', { seconds: s }));
+      countdownTimer = setInterval(async ()=>{
+        s--;
+        if (s > 0) {
+          updateMsg(t('streamNotFound', { seconds: s }));
+        } else {
+          clearInterval(countdownTimer);
+          countdownTimer = null;
+          updateMsg(t('retrying'));
+          fetchLiveChat(chId, false);
+        }
+      }, 1000);
+    }
+
+    async function fetchLiveChat(chId, showMsg = true){
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      if (showMsg) updateMsg(t('gettingLive'));
+      const vid = await checkLive(chId);
+
+      if (vid && vid.length === 11) {
+        showAvatarFixed(null, false);
+        window.location.href = `https://www.youtube.com/live_chat?is_popout=1&v=${vid}`;
+      } else {
+        startCountdown(chId, intervalSec);
+      }
+    }
+
+    let hasStartedFetching = false;
+
+    async function start(){
+      if (hasStartedFetching) return;
+      hasStartedFetching = true;
+      try {
+        if (!identifier) {
+          const container = document.getElementById('msg-container');
+          container.innerHTML = `<div id="msg">${t('wrongUrl')}<a href="https://github.com/AppleSang/yt-chat-fetcher?tab=readme-ov-file#how-to-setup-but-detailed" target="_blank">${t('guide')}</a></div>`;
+          setRandomBackground(container);
+          showErrorExampleLoop(container);
+          return;
+        }
+
+        updateMsg(t('findingChannel'));
+        const chId = await resolveChannelId(identifier);
+        if (!chId) {
+          updateMsg(t('channelNotFound', { identifier }));
+          const container = document.getElementById('msg-container');
+          showErrorExampleLoop(container);
+          return;
+        }
+
+        const avatarUrl = await fetchChannelAvatar(chId);
+        if (avatarUrl) showAvatarFixed(avatarUrl, true);
+        else showAvatarFixed(null);
+
+        startAfterChannelIsReady(chId);
+      } catch (e) {
+        console.warn("start error:", e.message);
+        showAvatarFixed(null);
+        hasStartedFetching = false;
+        setTimeout(start, TIMEOUT);
+      }
+    }
+
+    function startAfterChannelIsReady(chId){
+      if (!window.obsstudio || typeof window.obsstudio.getControlLevel !== 'function') {
+        fetchLiveChat(chId);
+        return;
+      }
+
+      window.addEventListener('obsStreamingStarted', () => fetchLiveChat(chId), { once: true });
+
+      window.obsstudio.getControlLevel((level) => {
+        if (level < 1 || typeof window.obsstudio.getStatus !== 'function') {
+          showObsPermissionWarning();
+          fetchLiveChat(chId);
+          return;
+        }
+
+        window.obsstudio.getStatus((status) => {
+          if (status.streaming) {
+            fetchLiveChat(chId);
+          } else {
+            updateMsg(t('waitingForObs'));
+          }
+        });
+      });
+    }
+
+    detectLanguageByIp().finally(start);
+  </script>
+</body>
+</html>
